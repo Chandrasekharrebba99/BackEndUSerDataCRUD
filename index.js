@@ -31,20 +31,19 @@ initializeDBAndServer();
 app.post("/api/v1/say-hello", async (request, response) => {
   const { firstName, lastName } = request.body;
 
-  const selectUserQuery = `SELECT * FROM users WHERE first_name = '${firstName}' and last_name='${lastName}'`;
-  const dbUser = await db.get(selectUserQuery);
-  if (firstName.length === 0 || lastName.length == 0) {
-    response.send("Your Inputs are Empty");
-  } else if (dbUser === undefined) {
-    const createUserQuery = `
-        INSERT INTO
-          users (first_name,last_name)
-        VALUES
-          (
-            '${firstName}',
-            '${lastName}'
-          );`;
-    const dbResponse = await db.run(createUserQuery);
+  if (typeof firstName !== "string" || typeof lastName !== "string" ||
+      !firstName.trim() || !lastName.trim()) {
+    return response.status(400).send("Your Inputs are Empty");
+  }
+  const dbUser = await db.get(
+    "SELECT * FROM users WHERE first_name = ? AND last_name = ?",
+    firstName, lastName
+  );
+  if (dbUser === undefined) {
+    await db.run(
+      "INSERT INTO users (first_name, last_name) VALUES (?, ?)",
+      firstName, lastName
+    );
     const message = { message: `Hi ${firstName}, Welome to Chatelon!` };
     response.status(200);
     response.send(message);
@@ -67,25 +66,22 @@ app.get("/", (req, res) => {
 app.put("/api/v1/:id/", async (request, response) => {
   const { id } = request.params;
   const { firstName, lastName } = request.body;
-  const updatePlayerQuery = `
-    UPDATE
-       users
-    SET
-      first_name = '${firstName}',
-      last_name = '${lastName}'
-    WHERE
-      id = ${id};`;
-  await db.run(updatePlayerQuery);
+  if (typeof firstName !== "string" || typeof lastName !== "string" ||
+      !firstName.trim() || !lastName.trim()) {
+    return response.status(400).send("Your Inputs are Empty");
+  }
+  const result = await db.run(
+    "UPDATE users SET first_name = ?, last_name = ? WHERE id = ?",
+    firstName, lastName, id
+  );
+  if (!result.changes) return response.status(404).send("User not found");
   response.send("User Details Updated");
 });
 
 app.delete("/api/v1/:id/", async (request, response) => {
-  const { id } = request.params;
-  const deleteUSer = `
-    DELETE FROM
-      users
-    WHERE
-      id = ${id};`;
-  await db.run(deleteUSer);
+  const result = await db.run(
+    "DELETE FROM users WHERE id = ?", request.params.id
+  );
+  if (!result.changes) return response.status(404).send("User not found");
   response.send("Delete User");
 });
